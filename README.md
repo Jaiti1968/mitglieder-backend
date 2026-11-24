@@ -692,6 +692,7 @@ Die automatisierten Tests decken unter anderem folgende Bereiche ab:
 
 * Authentifizierung, Sessions, Rollen und administrative Benutzerverwaltung
 * Mitglieder lesen, anlegen und bearbeiten sowie Mapping und Service-Logik
+* BUG-004: Request-Deserialisierung optionaler Datumswerte bei Mitgliedsneuanlage und Stammdatenpflege
 * BL-009 Ehrungen: Lesen, Anlegen, Bearbeiten und Löschen einschließlich Repository-, Service- und API-Integrationstests
 * Reporting: Mitgliederverzeichnis, Geburtstagsliste, Berechnungen und Berechtigungen
 * Systeminformationen, Healthchecks und Datenbankanbindung
@@ -707,15 +708,14 @@ Für BL-009 sind folgende Testklassen vorhanden:
 
 Die vollständige Liste der Testklassen ergibt sich aus `src/test/java` und wird nicht dauerhaft in dieser README dupliziert.
 
-Letzter verifizierter Teststand nach Abschluss der BL-009-Backend-Implementierung (Momentaufnahme):
+Letzter verifizierter Teststand nach Abschluss der BL-009-Backend-Implementierung und der ergänzenden Regressionstests zu BUG-004 (Momentaufnahme vom 24.11.2026):
 
 ```text
 29 Testklassen
-162 Tests
+170 Tests
 0 Fehler
 0 fehlgeschlagene Tests
 0 übersprungene Tests
-BUILD SUCCESS
 ```
 
 Prüfbefehl unter Windows:

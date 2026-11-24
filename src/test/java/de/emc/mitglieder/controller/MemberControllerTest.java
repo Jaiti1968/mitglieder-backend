@@ -3,6 +3,8 @@ package de.emc.mitglieder.controller;
 import de.emc.mitglieder.dto.error.ValidationErrorDto;
 import de.emc.mitglieder.dto.member.*;
 import de.emc.mitglieder.dto.request.UpdateMitgliedschaftRequest;
+import de.emc.mitglieder.dto.request.UpdateStammdatenRequest;
+import de.emc.mitglieder.dto.request.CreateMemberRequest;
 import de.emc.mitglieder.exception.BusinessValidationException;
 import de.emc.mitglieder.exception.NotFoundException;
 import de.emc.mitglieder.service.member.MemberService;
@@ -268,5 +270,161 @@ class MemberControllerTest {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").value("Validierungsfehler"))
                 .andExpect(jsonPath("$.validationErrors").isArray());
+    }
+
+
+    @Test
+    void createMember_shouldBindIsoBirthDate() throws Exception {
+        verifyBirthDateBinding(
+                "\"geburtsdatum\": \"1980-06-15\",",
+                LocalDate.of(1980, 6, 15)
+        );
+    }
+
+    @Test
+    void createMember_shouldBindEmptyBirthDateAsNull() throws Exception {
+        verifyBirthDateBinding(
+                "\"geburtsdatum\": \"\",",
+                null
+        );
+    }
+
+    @Test
+    void createMember_shouldBindNullBirthDate() throws Exception {
+        verifyBirthDateBinding(
+                "\"geburtsdatum\": null,",
+                null
+        );
+    }
+
+    @Test
+    void createMember_shouldBindMissingBirthDateAsNull() throws Exception {
+        verifyBirthDateBinding(
+                "",
+                null
+        );
+    }
+
+    private void verifyBirthDateBinding(
+            String birthDateJson,
+            LocalDate expectedBirthDate
+    ) throws Exception {
+
+        MemberDetailDto response = new MemberDetailDto(
+                "N1234",
+                null,
+                null,
+                null
+        );
+
+        when(memberService.createMember(any(CreateMemberRequest.class)))
+                .thenReturn(response);
+
+        mockMvc.perform(post("/api/members")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "stammdaten": {
+                                    "personFirma": false,
+                                    "vorname": "Max",
+                                    %s
+                                    "nachname": "Mustermann"
+                                  },
+                                  "kontakt": {},
+                                  "mitgliedschaft": {
+                                    "eintritt": null,
+                                    "austritt": null,
+                                    "mitgliedsstatusId": 4,
+                                    "stimmeId": 6,
+                                    "kammerchor": false
+                                  }
+                                }
+                                """.formatted(birthDateJson)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mitgliedsnummer").value("N1234"));
+
+        verify(memberService).createMember(
+                org.mockito.ArgumentMatchers.argThat(request ->
+                        request.getStammdaten() != null
+                                && java.util.Objects.equals(
+                                expectedBirthDate,
+                                request.getStammdaten().getGeburtsdatum()
+                        )
+                )
+        );
+    }
+
+
+    @Test
+    void updateStammdaten_shouldBindIsoBirthDate() throws Exception {
+        verifyUpdateBirthDateBinding(
+                "\"geburtsdatum\": \"1980-06-15\",",
+                LocalDate.of(1980, 6, 15)
+        );
+    }
+
+    @Test
+    void updateStammdaten_shouldBindEmptyBirthDateAsNull() throws Exception {
+        verifyUpdateBirthDateBinding(
+                "\"geburtsdatum\": \"\",",
+                null
+        );
+    }
+
+    @Test
+    void updateStammdaten_shouldBindNullBirthDate() throws Exception {
+        verifyUpdateBirthDateBinding(
+                "\"geburtsdatum\": null,",
+                null
+        );
+    }
+
+    @Test
+    void updateStammdaten_shouldBindMissingBirthDateAsNull() throws Exception {
+        verifyUpdateBirthDateBinding(
+                "",
+                null
+        );
+    }
+
+    private void verifyUpdateBirthDateBinding(
+            String birthDateJson,
+            LocalDate expectedBirthDate
+    ) throws Exception {
+
+        MemberDetailDto response = new MemberDetailDto(
+                "N1234",
+                null,
+                null,
+                null
+        );
+
+        when(memberService.updateStammdaten(
+                eq("N1234"),
+                any(UpdateStammdatenRequest.class)
+        )).thenReturn(response);
+
+        mockMvc.perform(put("/api/members/N1234/stammdaten")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "personFirma": false,
+                                  "vorname": "Max",
+                                  %s
+                                  "nachname": "Mustermann"
+                                }
+                                """.formatted(birthDateJson)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mitgliedsnummer").value("N1234"));
+
+        verify(memberService).updateStammdaten(
+                eq("N1234"),
+                org.mockito.ArgumentMatchers.argThat(request ->
+                        java.util.Objects.equals(
+                                expectedBirthDate,
+                                request.getGeburtsdatum()
+                        )
+                )
+        );
     }
 }
