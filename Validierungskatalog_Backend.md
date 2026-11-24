@@ -1,15 +1,18 @@
 # Validierungskatalog Backend – EMC Mitgliederverwaltung
 
-**Dokumentstand:** 17.11.2026
+**Dokumentstand:** 24.11.2026
 
-**Codebasis:** `mitglieder-backend(3).zip`, Backend-Version `1.3.0-SNAPSHOT`
-**Status:** Konsolidierte Arbeitsfassung nach fachlicher Abstimmung; keine Änderung am Anwendungscode
+**Codebasis:** Backend-Version `1.3.0-SNAPSHOT`, einschließlich der ergänzenden Regressionstests zu BUG-004
+
+**Status:** Konsolidierte Arbeitsfassung nach fachlicher Abstimmung; ergänzt um die Prüfergebnisse zu BUG-004; keine Änderung am produktiven Backend-Code
 
 ## 1. Zweck und Geltungsbereich
 
 Dieser Katalog beschreibt die im Spring-Boot-Backend implementierten Eingabevalidierungen, fachlichen Prüfungen und API-Fehlerantworten. Grundlage sind die Request-DTOs, Controller, Services, die zentrale Fehlerbehandlung und relevante Tests des bereitgestellten Backend-Projekts. Er beschreibt **nicht** die Frontend-Formularlogik. Wo eine Regel nur auf einem bestimmten Verarbeitungspfad greift, wird das ausdrücklich angegeben.
 
-Technische Basis: Spring Web, Jakarta Bean Validation, Spring Security, `JdbcTemplate` und MariaDB. Datumsangaben werden in den betreffenden Requests als `LocalDate` verarbeitet und als `YYYY-MM-DD` übertragen; es ist keine Uhrzeit Bestandteil dieser Felder.
+Technische Basis: Spring Web, Jakarta Bean Validation, Spring Security, `JdbcTemplate` und MariaDB. Datumsangaben werden in den betreffenden Requests als `LocalDate` verarbeitet und im ISO-Format `YYYY-MM-DD` übertragen; es ist keine Uhrzeit Bestandteil dieser Felder.
+
+Für nicht belegte optionale Datumsfelder ist bei der Übertragung an das Backend ausdrücklich `null` zu verwenden. Die technische Aufbereitung der Datumswerte erfolgt vor der Übertragung an das Backend.
 
 ## 2. Fehlerformate
 
@@ -123,6 +126,25 @@ Die Fachprüfung im `MemberService` meldet unter anderem:
 - `vorname`: `Vorname darf bei Personen nicht leer sein`
 
 **Abgrenzung:** Die hier genannten `@Size`-Regeln stammen aus `UpdateStammdatenRequest`. Für die Neuanlage werden andere DTOs verwendet; die Update-Annotationen dürfen nicht ohne weitere Prüfung als identische POST-Validierung ausgegeben werden.
+
+### Verarbeitung des optionalen Geburtsdatums (BUG-004)
+
+Für die Mitgliedsneuanlage und das Stammdaten-Update wurde die Deserialisierung des Feldes `geburtsdatum` durch zusätzliche Controller-Tests abgesichert.
+
+| JSON-Eingabewert | Verarbeitung im Backend |
+|---|---|
+| `"1980-06-15"` | `LocalDate` mit dem entsprechenden Datumswert |
+| `null` | `null` |
+| `""` | `null` |
+| Eigenschaft nicht vorhanden | `null` |
+
+Das vorgesehene API-Format ist ein ISO-Datumswert oder `null`. Die darüber hinaus technisch akzeptierten Eingabevarianten stellen keine Empfehlung für deren Verwendung durch API-Clients dar.
+
+Datumswerte im deutschen Anzeigeformat `DD.MM.YYYY` sind vor der Übertragung an das Backend in das ISO-Format umzuwandeln.
+
+Die Speicherung fehlender beziehungsweise nachträglich entfernter Geburtsdaten als SQL-`NULL` wurde zusätzlich durch praktische Funktionsprüfungen und direkte Datenbankabfragen in DEV nachgewiesen.
+
+Eine Änderung der produktiven Backend-Implementierung war hierfür nicht erforderlich.
 
 ## 6. Kontakt
 
@@ -311,9 +333,18 @@ Erfolgreiche administrative Schreiboperationen liefern `204 No Content`.
 | VIEWER löscht Ehrung | `403 Forbidden` |
 | Ehrung gehört anderem Mitglied | `404 Not Found` |
 | Doppelt vergebener Benutzername | `409 Conflict` |
+| Geburtsdatum im ISO-Format bei Mitgliedsneuanlage oder Stammdaten-Update | Erfolgreiche Deserialisierung als `LocalDate` |
+| Geburtsdatum als `null` bei POST oder PUT | Erfolgreiche Deserialisierung als `null` |
+| Geburtsdatum als leerer String bei POST oder PUT | Erfolgreiche Deserialisierung als `null` |
+| Geburtsdatum fehlt bei POST oder PUT | Erfolgreiche Deserialisierung als `null` |
 
-Zum Zeitpunkt der vorangegangenen BL-009-Abschlussprüfung wurden **29 Testklassen und 162 erfolgreiche Tests** gemeldet (`.\mvnw.cmd clean verify`, `BUILD SUCCESS`). Diese Zahlen sind eine dokumentierte Momentaufnahme, keine in dieser Dokumentationsbearbeitung erneut ausgeführte Testserie.
+Zum Zeitpunkt der BL-009-Abschlussprüfung wurden 29 Testklassen und 162 erfolgreiche Tests gemeldet.
 
+Im Rahmen der Nachbesserung zu BUG-004 wurden in `MemberControllerTest` acht zusätzliche Regressionstests zur Deserialisierung des optionalen Geburtsdatums bei Mitgliedsneuanlage und Stammdaten-Update ergänzt.
+
+Der vollständige Backend-Testlauf vom 24.11.2026 ergab 170 erfolgreiche Tests ohne Fehler, fehlgeschlagene oder übersprungene Tests.
+
+Die zusätzlichen Controller-Tests prüfen die Request-Deserialisierung und die Übergabe der Datumswerte an den Service. Die tatsächliche Datenbankpersistenz wurde ergänzend durch praktische Funktionsprüfungen in DEV nachgewiesen.
 ## 14. Regeln für Erweiterungen
 
 Neue feldbezogene fachliche Validierungen sollten mit `BusinessValidationException` und einem `ValidationErrorDto` ausgegeben werden. Das bestehende Muster im `MemberService` lautet:
